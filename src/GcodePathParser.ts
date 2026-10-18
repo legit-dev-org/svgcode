@@ -1,5 +1,6 @@
 import type { Point } from "./Point.ts";
 import { SvgPathParser } from "./SvgPathParser.ts";
+import { SvgTransformParser } from "./SvgTransformParser.ts";
 import { XMLNode } from "./XMLParser.ts";
 
 export interface IGcodePathRootConfig {
@@ -29,6 +30,7 @@ interface IGcodePath {
     iterationsPerMM: number;
     linearTolerance: number;
     source: string;
+    transformer: SvgTransformParser;
     z: number;
 }
 
@@ -57,6 +59,7 @@ export class GcodePathParser {
         const paths = new Array<IGcodePath>();
         for (const rootNode of nodesToProcess) {
             rootNode.node.walkChildrenRecursive((n) => {
+                const transformer = SvgTransformParser.getFromXmlNode(n);
                 if (n.name === "path") {
                     const parser = new SvgPathParser(n, rootNode.curveApproximations ?? config.curveApproximations);
                     paths.push({
@@ -65,6 +68,7 @@ export class GcodePathParser {
                         linearTolerance: rootNode.linearTolerance ?? config.linearTolerance,
                         iterationsPerMM: rootNode.iterationsPerMM ?? config.iterationsPerMM,
                         z: rootNode.z ?? config.z,
+                        transformer,
                     });
                 } else {
                     console.warn(`No parser for type '${n.name}'`);
@@ -90,7 +94,7 @@ export class GcodePathParser {
 
                 const pathPoints = new Array<Point>();
                 for (let i = 0; i < iterations; i++) {
-                    pathPoints.push(shape.getPointForPath(Math.min(1, i * iterationAmount)));
+                    pathPoints.push(path.transformer.transformPoint(shape.getPointForPath(Math.min(1, i * iterationAmount))));
                 }
 
                 // reduce pathPoints for linear progress - if 3 path points are "linear enough" get rid of middle one

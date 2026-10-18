@@ -4,12 +4,14 @@ export class XMLNode {
     public attributes: Record<string, string>;
     public children: XMLNode[];
     public textContent?: string;
+    public parent?: XMLNode;
 
-    constructor(name: string, attributes: Record<string, string>, children: XMLNode[]) {
+    constructor(name: string, attributes: Record<string, string>, children: XMLNode[], parent: XMLNode | undefined) {
         this.name = name;
         this.rawAttributes = attributes;
         this.attributes = this.deNamespaceAttributes(attributes);
         this.children = children;
+        this.parent = parent;
     }
 
     public walkChildrenRecursive(callback: (node: XMLNode) => boolean | void): void {
@@ -92,7 +94,7 @@ export function parseXML(xmlString: string): XMLNode[] {
         }
 
         // 4. Create New Node
-        const newNode = new XMLNode(tagName, attributes, []);
+        const newNode = new XMLNode(tagName, attributes, [], stack.length > 0 ? stack[stack.length - 1] : undefined);
 
         // 5. Handle Node Hierarchy
         if (stack.length > 0) {

@@ -1,6 +1,7 @@
 import type { Point } from "./Point.ts";
 import { SvgCircleParser } from "./SvgCircleParser.ts";
 import { SvgPathParser } from "./SvgPathParser.ts";
+import { SvgTransformParser } from "./SvgTransformParser.ts";
 import { XMLNode } from "./XMLParser.ts";
 
 export interface IGcodeDrillRootConfig {
@@ -52,16 +53,17 @@ export class GcodeDrillParser {
         for (const rootNode of nodesToProcess) {
             const z = rootNode.z ?? config.z;
             rootNode.node.walkChildrenRecursive((n) => {
+                const transformer = SvgTransformParser.getFromXmlNode(n);
                 if (n.name === "path") {
                     const parser = new SvgPathParser(n, 20);
                     for (const shape of parser.getShapes()) {
-                        const start = shape.getPointForPath(0);
-                        const end = shape.getPointForPath(1);
-                        drillPointsRaw.push({ x: start.x, y: config.documentHeight - start.y, z: z, order: rootNode.order, source: n.attributes["id"] });
+                        const start = transformer.transformPoint(shape.getPointForPath(0));
+                        const end = transformer.transformPoint(shape.getPointForPath(1));
+                        drillPointsRaw.push({ x: start.x, y: config.documentHeight - start.y, z: z, order: rootNode.order, source: n.attributes["id"], });
                         drillPointsRaw.push({ x: end.x, y: config.documentHeight - end.y, z: z, order: rootNode.order, source: n.attributes["id"] });
                     }
                 } else if (n.name === "circle") {
-                    const p = SvgCircleParser.getOrigin(n);
+                    const p = transformer.transformPoint(SvgCircleParser.getOrigin(n));
                     drillPointsRaw.push({ x: p.x, y: config.documentHeight - p.y, z: z, order: rootNode.order, source: n.attributes["id"] });
                 } else {
                     console.warn(`No parser for type '${n.name}'`);
